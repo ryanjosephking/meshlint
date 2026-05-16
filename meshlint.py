@@ -19,7 +19,7 @@ bl_info = {
     "name": "MeshLint: Like Spell-checking for your Meshes",
     "author": "rking",
     "version": (1, 0),
-    "blender": (2, 6, 3),
+    "blender": (5, 1, 1),
     "location": "Object Data properties > MeshLint",
     "description": "Check objects for: Tris / Ngons / Nonmanifoldness / etc",
     "warning": "",
@@ -190,6 +190,9 @@ try:
             self.b.select_mode = {'VERT', 'EDGE', 'FACE'}
 
         def select_indices(self, elemtype, indices):
+            self.b.verts.ensure_lookup_table()
+            self.b.edges.ensure_lookup_table()
+            self.b.faces.ensure_lookup_table()
             for i in indices:
                 if 'verts' == elemtype:
                     self.select_vert(i)
@@ -240,6 +243,12 @@ try:
     @bpy.app.handlers.persistent
     def global_repeated_check(dummy):
         MeshLintContinuousChecker.check()
+
+
+    def get_update_handlers():
+        if hasattr(bpy.app.handlers, 'depsgraph_update_post'):
+            return bpy.app.handlers.depsgraph_update_post
+        return bpy.app.handlers.scene_update_post
 
 
     class MeshLintContinuousChecker():
@@ -342,17 +351,20 @@ try:
             return has_active_mesh(context) and is_edit_mode()
 
         def execute(self, context):
+            handlers = get_update_handlers()
             if MeshLintVitalizer.is_live:
-                bpy.app.handlers.scene_update_post.remove(global_repeated_check)
+                if global_repeated_check in handlers:
+                    handlers.remove(global_repeated_check)
                 MeshLintVitalizer.is_live = False
             else:
-                bpy.app.handlers.scene_update_post.append(global_repeated_check)
+                if global_repeated_check not in handlers:
+                    handlers.append(global_repeated_check)
                 MeshLintVitalizer.is_live = True
             return {'FINISHED'}
 
 
     def activate(obj):
-        bpy.context.scene.objects.active = obj
+        bpy.context.view_layer.objects.active = obj
 
 
     class MeshLintObjectLooper:
@@ -381,7 +393,7 @@ try:
                     self.troubled_meshes.append(obj)
             priorities = [self.original_active] + self.troubled_meshes
             for obj in priorities:
-                if obj.select:
+                if obj.select_get():
                     activate(obj)
                     break
             self.handle_troubled_meshes()
@@ -434,7 +446,7 @@ try:
         def handle_troubled_meshes(self):
             for obj in bpy.context.selected_objects:
                 if not obj in self.troubled_meshes:
-                    obj.select = False
+                    obj.select_set(False)
 
     class MeshLintControl(bpy.types.Panel):
         bl_space_type = 'PROPERTIES'
@@ -496,11 +508,11 @@ try:
             name_crits = MeshLintControl.build_object_criticisms(
                             bpy.context.selected_objects, total_problems)
             for crit in name_crits:
-                col.row().label(crit)
+                col.row().label(text=crit)
 
         def add_toggle_buttons(self, layout, context):
             col = layout.column()
-            col.row().label('Toggle:')
+            col.row().label(text='Toggle:')
             for lint in MeshLintAnalyzer.CHECKS:
                 prop_name = lint['check_prop']
                 is_enabled = getattr(context.scene, prop_name)
@@ -560,7 +572,7 @@ try:
                 'Text',
                 'Torus',
             ]
-            pat = '(%s)\.?\d*$' % '|'.join(default_names)
+            pat = r'(%s)\.?\d*$' % '|'.join(default_names)
             return not None is re.match(pat, name)
 
 
@@ -769,7 +781,7 @@ try:
                         if self.warnings in ['default', 'always']:
                             warnings.filterwarnings('module',
                                     category=DeprecationWarning,
-                                    message='Please use assert\w+ instead.')
+                                    message=r'Please use assert\w+ instead.')
                     startTime = time.time()
                     startTestRun = getattr(result, 'startTestRun', None)
                     if startTestRun is not None:
@@ -827,12 +839,22 @@ try:
             this condition.""")
 
 
+    classes = (
+        MeshLintVitalizer,
+        MeshLintSelector,
+        MeshLintObjectDeselector,
+        MeshLintControl,
+    )
+
+
     def register():
-        bpy.utils.register_module(__name__)
+        for cls in classes:
+            bpy.utils.register_class(cls)
 
 
     def unregister():
-        bpy.utils.unregister_module(__name__)
+        for cls in reversed(classes):
+            bpy.utils.unregister_class(cls)
 
 
     if __name__ == '__main__':
