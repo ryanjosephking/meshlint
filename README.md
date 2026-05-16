@@ -2,7 +2,7 @@
 has 32 Tris, 42 Nonmanifold Elements, and 9 6+-Edge Poles.")
 
 A Blender Addon to help you keep your meshes clean and lint-free, like a
-spell-checker for your meshes.
+spell-checker for your meshes. (Updated for blender 5.1.1)
 
 ![Results with Suzanne](meshlint/raw/master/img/messed-up-mesh.png "Found some
 Issues.")
