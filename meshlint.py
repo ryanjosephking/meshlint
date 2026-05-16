@@ -190,6 +190,9 @@ try:
             self.b.select_mode = {'VERT', 'EDGE', 'FACE'}
 
         def select_indices(self, elemtype, indices):
+            self.b.verts.ensure_lookup_table()
+            self.b.edges.ensure_lookup_table()
+            self.b.faces.ensure_lookup_table()
             for i in indices:
                 if 'verts' == elemtype:
                     self.select_vert(i)
@@ -505,11 +508,11 @@ try:
             name_crits = MeshLintControl.build_object_criticisms(
                             bpy.context.selected_objects, total_problems)
             for crit in name_crits:
-                col.row().label(crit)
+                col.row().label(text=crit)
 
         def add_toggle_buttons(self, layout, context):
             col = layout.column()
-            col.row().label('Toggle:')
+            col.row().label(text='Toggle:')
             for lint in MeshLintAnalyzer.CHECKS:
                 prop_name = lint['check_prop']
                 is_enabled = getattr(context.scene, prop_name)
